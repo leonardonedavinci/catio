@@ -406,7 +406,7 @@ function updatePopups() {
 // ───────── TERMINAL LOGS ─────────
 function pushLog(lvl, msg) {
   // lvl: 'info' | 'ok' | 'warn' | 'err'
-  const ts = ${String(Math.floor(frame / 30 / 60)).padStart(2,'0')}:${String(Math.floor(frame / 30) % 60).padStart(2,'0')};
+  const ts = `${String(Math.floor(frame / 30 / 60)).padStart(2,'0')}:${String(Math.floor(frame / 30) % 60).padStart(2,'0')}`;
   logs.push({ ts, lvl, msg, frame });
   if (logs.length > MAX_LOGS) logs.shift();
   renderTermlog();
@@ -419,7 +419,7 @@ function renderTermlog() {
     return;
   }
   el.innerHTML = logs.map(l =>
-    <span class="ts">[${l.ts}]</span> <span class="lvl lvl-${l.lvl}">[${l.lvl}]</span> <span class="msg">${l.msg}</span>
+    `<span class="ts">[${l.ts}]</span> <span class="lvl lvl-${l.lvl}">[${l.lvl}]</span> <span class="msg">${l.msg}</span>`
   ).join('<br>');
 }
 
@@ -533,9 +533,9 @@ function update() {
       t.taken = true;
       tokens = Math.min(MAX_TOKENS, tokens + TOKEN_REFILL);
       addSparkles(t.x, t.y, 10);
-      addPopup(t.x, t.y, +${TOKEN_REFILL} ctx, 'c-tok');
+      addPopup(t.x, t.y, `+${TOKEN_REFILL} ctx`, 'c-tok');
       sfx.coin();
-      pushLog('ok', refill: +${TOKEN_REFILL} tokens);
+      pushLog('ok', `refill: +${TOKEN_REFILL} tokens`);
     }
   });
 
@@ -577,8 +577,8 @@ function update() {
       addPopup(c.x, c.y, '+100');
       sfx.coin();
       if (coinsCount === 1) pushLog('info', 'first data point collected');
-      else if (coinsCount === initialCoins.length) pushLog('ok', all ${coinsCount} data points — full dataset!);
-      else if (coinsCount % 10 === 0) pushLog('info', ${coinsCount} data points gathered);
+      else if (coinsCount === initialCoins.length) pushLog('ok', `all ${coinsCount} data points — full dataset!`);
+      else if (coinsCount % 10 === 0) pushLog('info', `${coinsCount} data points gathered`);
       if (Math.random() < 0.1) setThought(THOUGHTS_COIN[Math.floor(Math.random() * THOUGHTS_COIN.length)], 30);
     }
   });
@@ -788,7 +788,7 @@ function renderTitle(buffer) {
   writeCentered(buffer, '║                                   ║', 4, 'c-p');
   const sparkleA = ['✻','✼','✽','✼'][Math.floor(frame/10)%4];
   const sparkleB = ['✼','✽','✻','✽'][Math.floor(frame/10)%4];
-  writeCentered(buffer, ║     ${sparkleA}   C L A U D I O   ${sparkleB}     ║, 5, 'c-title');
+  writeCentered(buffer, `║     ${sparkleA}   C L A U D I O   ${sparkleB}     ║`, 5, 'c-title');
   writeCentered(buffer, '║                                   ║', 6, 'c-p');
   writeCentered(buffer, '║   the sparkle who saves the world ║', 7, 'c-dim');
   writeCentered(buffer, '║         from the dragon           ║', 8, 'c-dim');
@@ -1020,7 +1020,7 @@ function render() {
   // Boss HP bar
   if (dragon.active && dragon.phase !== 'defeated') {
     const hp = '█'.repeat(dragon.hp) + '░'.repeat(dragon.maxHp - dragon.hp);
-    const label = 龍 BOSS HP: ;
+    const label = `龍 BOSS HP: `;
     const full = label + hp;
     writeCentered(buffer, full, 0, 'c-err');
   }
@@ -1028,7 +1028,7 @@ function render() {
   // Invincibility timer
   if (invincible > 0) {
     const secs = Math.ceil(invincible / 20);
-    writeCentered(buffer, ★ STAR POWER: ${secs}s ★, 1, invCls());
+    writeCentered(buffer, `★ STAR POWER: ${secs}s ★`, 1, invCls());
   }
 
   // Overlays
@@ -1066,11 +1066,11 @@ function flushBuffer(buffer) {
       else if (ch === '>') ch = '&gt;';
       else if (ch === '&') ch = '&amp;';
       if (cls !== curCls) {
-        if (run) html += curCls ? <span class="${curCls}">${run}</span> : run;
+        if (run) html += curCls ? `<span class="${curCls}">${run}</span>` : run;
         run = ch; curCls = cls;
       } else run += ch;
     }
-    if (run) html += curCls ? <span class="${curCls}">${run}</span> : run;
+    if (run) html += curCls ? `<span class="${curCls}">${run}</span>` : run;
     html += '\n';
   }
   document.getElementById('game').innerHTML = html;
