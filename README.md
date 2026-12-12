@@ -19,9 +19,17 @@ Select **Campaign** and start on **Sunset Row**. Reach the locker at the end of 
 | 3. Relay Room | Dash from a gold plate. Your echo holds the bridge open for 2.5 seconds. |
 | 4. Cooling Towers | Watch the fans. Hold Jump as an updraft lifts you. |
 | 5. Release Line | Power a fan with your echo, then ride it to the upper path. |
-| 6. Cache Dragon | Jump over the wave, use the fan, then lure the dragon into your echo. Dash when the shield drops in each phase. Bring the parcel to the locker. |
+| 6. Cache Dragon | Follow the jump and dash cues. Use the updraft, then lure the dragon into your echo. Bring the parcel to the locker. |
 
 Each of the first five routes hides a stamped envelope. Collect all five to unlock Catio's striped scarf. You can replay any unlocked route to find a missing stamp. Stamps, unlocked routes and high scores are saved in this browser.
+
+### How to beat the Cache Dragon
+
+1. Wait for **Jump now!** and clear the wave. Move closer, then dash in the direction of the arrow.
+2. Stand on the fan. It will hold you level with the dragon for four seconds. Dash right. If you miss the window, the fan lifts you again.
+3. Dash right from the gold plate to leave a decoy. Stop, wait for **Jump now!**, then jump over the charge. Turn and dash at the stunned dragon.
+
+The mint bar above the dragon shows how long its shield is down. Pause at any time for a reminder of the current phase.
 
 ## Controls
 
@@ -35,6 +43,8 @@ Each of the first five routes hides a stamped envelope. Collect all five to unlo
 | Retry       | R                     | Try again after a run |
 
 Hold jump for extra height. Land on a bug or dash through it. Keep collecting bits for a multiplier of up to ×5. Flags save your progress for the rest of that run.
+
+The **music note** toggles the soundtrack. The **speaker** toggles sound effects. Your browser remembers both settings. Each campaign stage, Classic and Daily has its own original theme. Music starts when you play and stops when you pause or leave a run.
 
 ## Race a friend
 
@@ -52,7 +62,8 @@ Open `index.html` in a modern browser. All assets are bundled and the game has n
 - `campaign.js` defines the six stages, moving platforms, echo switches and dragon fight.
 - `art.js` draws the original sprites, title and parallax skyline in Canvas 2D.
 - `scenery.js` draws campaign backgrounds, mechanisms, map previews and the ending.
-- `game.js` handles input, Web Audio, saved progress, localization and sharing.
+- `audio.js` synthesizes the music and sound effects with Web Audio.
+- `game.js` handles input, saved progress, localization and sharing.
 
 Run `node --test` with Node.js 22 to check movement, checkpoints, replay compatibility and automated runs through the entire campaign, the classic course and 31 daily routes.
 

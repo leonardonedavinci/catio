@@ -157,6 +157,19 @@ i canvas {
 .key i {
   font-size: 1.06em;
 }
+#music[aria-pressed='false'] i {
+  position: relative;
+  color: #ffa78f;
+}
+#music[aria-pressed='false'] i::after {
+  content: '';
+  position: absolute;
+  width: 132%;
+  height: 0.13em;
+  transform: rotate(45deg);
+  background-color: currentColor;
+  box-shadow: 0 0 0 2px #321b4b;
+}
 #home {
   position: absolute;
   left: var(--home-x);
@@ -308,11 +321,20 @@ kbd {
 #toast:empty {
   display: none;
 }
+#notice.action {
+  background: #ffdf62;
+  color: #281032;
+  border-color: #311435;
+  box-shadow: 0 3px #be572d;
+}
 #toast {
   top: auto;
   bottom: 4%;
   font-size: 18px;
   z-index: 6;
+}
+#stage[data-screen='home']:has(#toast:not(:empty)) #instructions {
+  visibility: hidden;
 }
 #overlay {
   position: absolute;
@@ -471,7 +493,7 @@ h2 {
     font-size: 13px;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 765px) {
   #links a {
     padding: 0;
   }
@@ -492,7 +514,7 @@ h2 {
     --size: 38px;
   }
 }
-@media (max-width: 399px) {
+@media (max-width: 415px) {
   #bestLabel {
     position: absolute;
     clip-path: inset(50%);
@@ -502,7 +524,7 @@ h2 {
     gap: 5px;
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 365px) {
   .key {
     --size: 33px;
   }
@@ -642,8 +664,8 @@ h2 {
     gap: 0.4em;
   }
   #sector {
-    left: calc(50% + 36px);
-    max-width: calc(100% - 282px);
+    left: calc(50% + 15px);
+    max-width: calc(100% - 325px);
     overflow: hidden;
     text-overflow: ellipsis;
   }

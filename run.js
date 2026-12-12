@@ -167,6 +167,9 @@ class Run {
     for (const roof of this.roofs) {
       const top = support === roof ? roof.y : (roof.prevY ?? roof.y);
       if (roof.off || p.x < roof.x - 5 || p.x > roof.x + roof.w + 5 || prevY > top || p.y < roof.y) continue;
+      if (!support && p.vy > 115 && !roof.belt) {
+        this.emit(['lift', 'shuttle', 'bridge', 'walkway'].includes(roof.kind) ? 'metal' : 'land', p);
+      }
       p.y = roof.y;
       p.grounded = true;
       p.floor = roof;

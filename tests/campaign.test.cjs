@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Run, STEP, Replay, decodeReplay } = require('../run.js');
-const { Delivery, course, ECHO_SECONDS } = require('../campaign.js');
+const { Delivery, course, ECHO_SECONDS, STRIKE_SECONDS } = require('../campaign.js');
 
 test('Jump and Dash on the same tick or one tick apart clear the first gap', () => {
   for (const delay of [-1, 0, 1]) {
@@ -167,6 +167,41 @@ test('The dragon shield blocks a direct dash and a lost life preserves the curre
   assert.equal(r.p.x, 43);
 });
 
+test('A new player can follow only the prompts with delayed input and short jump taps', () => {
+  for (const delay of [0, 0.1, 0.25, 0.35, 0.5, 0.65, 0.75]) {
+    const r = new Delivery(6, () => {});
+    const cues = Array(Math.round(delay / STEP)).fill('waitWave');
+    let last = '';
+    const actions = { closerLeft: 1, closerRight: 2, fanLeft: 1, fanRight: 2, plateLeft: 1, plateRight: 2, deliver: 2 };
+    const taps = { jump: 8, dashRight: 18, dashLeft: 17, decoy: 18 };
+    for (let frame = 0; frame < 30 / STEP && !r.done; frame++) {
+      cues.push(r.dragonCue());
+      const current = cues.shift();
+      r.step(actions[current] || (current !== last && taps[current]) || 0);
+      last = current;
+    }
+    assert.ok(r.done && r.lives === 3 && !r.boss.hp, 'reaction delay ' + delay);
+  }
+});
+
+test('The arena fan waits to signal a strike, holds Catio and retries a missed lift', () => {
+  const events = [];
+  const r = new Delivery(6, (name) => events.push(name));
+  r.boss.hp = 2;
+  for (let i = 0; i < 240 && !r.boss.lifting; i++) r.step(2);
+  assert.equal(r.dragonCue(), 'lift');
+  for (let i = 0; i < 100 && r.dragonCue() === 'lift'; i++) r.step(0);
+  assert.equal(r.dragonCue(), 'dashRight');
+  for (let i = 0; i < (STRIKE_SECONDS - 0.1) / STEP; i++) {
+    r.step(0);
+    assert.ok(Math.abs(r.p.y - r.boss.y) < 8);
+    assert.equal(r.dragonCue(), 'dashRight');
+  }
+  for (let i = 0; i < 240 && events.filter((e) => e === 'open').length < 2; i++) r.step(0);
+  assert.equal(events.filter((e) => e === 'open').length, 2);
+  assert.equal(r.lives, 3);
+});
+
 // Input-only player. It reads the course and actor positions without mutating them.
 function pilot(r) {
   const p = r.p,
@@ -231,8 +266,8 @@ test('All deliveries can be completed using controls, including every stamp and 
     assert.equal(events.filter((name) => name === 'stamp').length, level === 6 ? 0 : 1);
     if (level === 6) {
       assert.deepEqual(
-        events.filter((e) => ['dragon', 'fan', 'echo', 'stun'].includes(e)),
-        ['dragon', 'fan', 'dragon', 'echo', 'stun', 'dragon']
+        events.filter((e) => ['dragon', 'fan', 'echo', 'stun', 'wave', 'open', 'charge', 'rush'].includes(e)),
+        ['wave', 'open', 'dragon', 'fan', 'open', 'dragon', 'echo', 'charge', 'rush', 'stun', 'dragon']
       );
       assert.equal(r.boss.hp, 0);
     } else {

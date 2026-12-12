@@ -44,6 +44,9 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
     ],
   ];
   const ECHO_SECONDS = 2.5;
+  const STRIKE_SECONDS = 4;
+  const WAVE_SPEED = 136;
+  const CHARGE_SPEED = 210;
   function course(level) {
     if (!Number.isInteger(level) || !levels[level - 1]) throw new RangeError('Unknown delivery');
     const roofs = [],
@@ -191,6 +194,8 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
       this.pad = null;
       for (const d of this.devices) d.latched = false;
       if (this.level === 6) {
+        // Start the last phase on the switch, ready to leave a decoy.
+        if (this.boss.hp === 1) this.p.x = 78;
         Object.assign(this.boss, {
           active: true,
           x: 265,
@@ -200,6 +205,7 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
           hit: 0,
           wave: null,
           vulnerable: 0,
+          lifting: false,
           charging: false,
           stunned: false,
           grace: false,
@@ -227,7 +233,7 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
     }
     updateDevices() {
       const p = this.p;
-      if (this.echo && (this.echo.life -= dt) <= 0) this.echo = null;
+      if (this.echo && (this.echo.life -= dt * this.attackPace()) <= 0) this.echo = null;
       this.pad = null;
       for (const d of this.devices) {
         if (d.link === 'dragon') {
@@ -251,11 +257,30 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
           p.coyote = this.jumpBuffer = 0;
           p.extra = true;
           this.gust = 0.36;
-          if (d.link === 'dragon') this.boss.vulnerable = 2.4;
+          if (d.link === 'dragon') this.boss.lifting = true;
           this.emit(d.kind, p);
         }
       }
       for (const r of this.roofs) if (r.kind === 'bridge') r.off = r.link !== this.echo?.link;
+    }
+    // The arena fan lines Catio up for a deliberate dash. A missed window
+    // drops the courier back onto the fan for another try.
+    rideFan(mask) {
+      const p = this.p,
+        b = this.boss;
+      p.x += Math.sign(182 - p.x) * Math.min(Math.abs(182 - p.x), 180 * dt);
+      p.y = Math.max(-70, p.y - 245 * dt);
+      p.vx = p.vy = 0;
+      this.jumpBuffer = this.dashBuffer = 0;
+      if (!b.vulnerable && p.y === -70 && p.x === 182) {
+        b.vulnerable = STRIKE_SECONDS;
+        this.emit('open', b);
+      }
+      if (b.vulnerable && mask & 16 && !p.cool) {
+        b.lifting = false;
+        return mask;
+      }
+      return 0;
     }
     step(mask) {
       if (this.done) return;
@@ -267,6 +292,9 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
         support = p.floor;
       // Springs give a minimum boost. Holding Jump extends the ascent.
       this.gust = Math.max(0, this.gust - dt);
+      // Even a quick tap on the jump cue should clear the entire attack.
+      if (this.level === 6 && p.grounded && mask & 8 && this.dragonCue() === 'jump') this.gust = 0.52;
+      if (this.boss.lifting) mask = this.rideFan(mask);
       super.step(this.gust > 0.14 ? mask | 4 : mask);
       if (this.done || this.p !== p) return;
       if (p.floor?.belt && p.floor !== support) this.emit('belt', p);
@@ -278,6 +306,41 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
         this.stamped = true;
         this.award(200, this.stamp, 'stamp');
       }
+    }
+    // Slow the incoming hazard during the cue. Restore its normal speed as
+    // soon as Catio takes off so it clears the landing spot in time.
+    attackPace() {
+      return this.level === 6 && this.p.grounded && this.dragonCue() === 'jump' ? 0.4 : 1;
+    }
+    // Keep instructions in sync with the same distances and timers as the fight.
+    dragonCue() {
+      const { boss: b, p } = this;
+      if (!b.hp) return 'deliver';
+      if (b.vulnerable && (b.hp !== 2 || b.lifting || p.dash)) {
+        const dx = b.x - p.x;
+        if (Math.abs(dx) > 66) return dx > 0 ? 'closerRight' : 'closerLeft';
+        if (p.y < b.y - 20) return 'landing';
+        if (p.cool && !p.dash) return 'recharge';
+        return dx > 0 ? 'dashRight' : 'dashLeft';
+      }
+      if (b.hp === 3) {
+        if (!b.wave || b.wave.passed) return 'waitWave';
+        return b.wave.x - p.x < 12 + WAVE_SPEED * 0.47 ? 'jump' : 'waitWave';
+      }
+      if (b.hp === 2) {
+        if (b.lifting) return 'lift';
+        const fan = this.devices.find((d) => d.kind === 'fan');
+        return p.x > fan.x + fan.w ? 'fanLeft' : 'fanRight';
+      }
+      if (b.charging || this.echo) {
+        if (!b.charging) return 'waitCharge';
+        const impact = Math.max(0, b.delay) + (b.x - p.x - 24) / CHARGE_SPEED;
+        return impact <= 0.42 ? 'jump' : 'waitCharge';
+      }
+      const plate = this.devices.find((d) => d.kind === 'plate');
+      if (p.x < plate.x) return 'plateRight';
+      if (p.x > plate.x + plate.w) return 'plateLeft';
+      return 'decoy';
     }
     atArena() {
       const b = this.boss,
@@ -291,37 +354,46 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
         return;
       }
       b.age += dt;
-      b.vulnerable = Math.max(0, b.vulnerable - dt);
-      const phase = b.age % 3.65;
+      if (b.vulnerable > 0) {
+        b.vulnerable = Math.max(0, b.vulnerable - dt);
+        if (!b.vulnerable) b.lifting = false;
+      }
       if (b.hp === 3) {
         // A ground wave must pass underneath the courier to open the shield.
         b.x = 267 + Math.sin(b.age * 2) * 12;
-        b.warning = phase < 0.95;
-        if (phase >= 0.95 && phase - dt < 0.95) b.wave = { x: b.x - 26 };
+        const phase = b.age % 7.25;
+        b.warning = phase < 1.65;
+        if (phase >= 1.65 && phase - dt < 1.65) {
+          b.wave = { x: b.x - 26 };
+          this.emit('wave', b);
+        }
         if (b.wave) {
-          b.wave.x -= 169 * dt;
+          b.wave.x -= WAVE_SPEED * dt * this.attackPace();
           if (Math.abs(b.wave.x - p.x) < 12 && p.y > -17 && !p.invuln) return this.hurt();
           if (b.wave.x < p.x - 12 && !b.wave.passed) {
             b.wave.passed = true;
-            b.vulnerable = 2.7;
+            b.vulnerable = STRIKE_SECONDS;
+            this.emit('open', b);
           }
-          if (b.wave.x < 0) b.wave = null;
+          if (b.wave.x < -12) b.wave = null;
         }
       } else if (b.hp === 2) {
-        b.x = 243 + Math.cos(b.age * 1.6) * 18;
-        b.y = -70 + Math.sin(b.age * 2.4) * 14;
+        b.x = 228 + Math.cos(b.age * 1.6) * 3;
+        b.y = -70 + Math.sin(b.age * 2.4) * 6;
       } else {
         if (!b.charging && !b.stunned && this.echo) {
           b.charging = true;
           b.lock = this.echo.x;
-          b.delay = 0.67;
+          b.delay = 1.25;
+          this.emit('charge', b);
         }
         if (b.charging && (b.delay -= dt) <= 0) {
-          b.x = Math.max(b.lock, b.x - 268 * dt);
+          if (b.delay > -dt) this.emit('rush', b);
+          b.x = Math.max(b.lock, b.x - CHARGE_SPEED * dt * this.attackPace());
           if (b.x === b.lock) {
             b.charging = false;
             b.stunned = true;
-            b.vulnerable = 2.5;
+            b.vulnerable = STRIKE_SECONDS;
             this.echo = null;
             this.emit('stun', b);
           }
@@ -334,7 +406,13 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
       const close = Math.abs(p.x - b.x) < 24 && p.y >= b.y - 23 && p.y <= b.y + 17;
       if (!close) return;
       if (!b.vulnerable || !(p.dash || (p.vy >= 0 && p.y < b.y - 9))) {
-        if (!p.invuln && !b.stunned) this.hurt();
+        // Walking up to an exposed dragon stops at its side. A player with a
+        // slower reaction should not run through it and reverse the dash cue.
+        if (b.vulnerable && p.grounded) {
+          p.x = b.x + (p.x < b.x ? -25 : 25);
+          p.vx = 0;
+        }
+        if (!p.invuln && !b.vulnerable) this.hurt();
         return;
       }
       b.hp--;
@@ -350,6 +428,6 @@ const Campaign = (({ Run: Base, STEP: dt }) => {
       this.emit('phase', b);
     }
   }
-  return { Delivery, course, levels, ECHO_SECONDS };
+  return { Delivery, course, levels, ECHO_SECONDS, STRIKE_SECONDS };
 })(typeof module === 'undefined' ? { Run, STEP } : require('./run.js'));
 if (typeof module !== 'undefined') module.exports = Campaign;

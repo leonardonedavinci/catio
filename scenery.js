@@ -241,6 +241,8 @@ const StageArt = (() => {
       for (let x = b.lock; x < b.x - 24; x += 10) box(c, rose, x, -9, 6, 2);
     }
     if (b.vulnerable > 0) {
+      box(c, ink, b.x - 21, b.y - 54, 42, 5);
+      box(c, mint, b.x - 20, b.y - 53, 40 * b.vulnerable / Campaign.STRIKE_SECONDS, 3);
       for (let j = 0; j < 3; j++) sparkle(c, b.x + Math.cos(t * 6 + j * 2) * 22, b.y - 35 + j * 6, 2, mint);
     } else {
       for (let i = 0; i < 16; i++) {

@@ -60,29 +60,18 @@ const bestKey = (day) => 'best.' + (day || 'classic');
 const best = (day) => Number(read(bestKey(day))) || 0;
 const points = (n) => String(n).padStart(5, '0');
 
-let audio,
-  sound = read('sound') !== 'off';
-function enableAudio() {
-  if (!sound) return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-  } catch {}
-}
-function notes(freqs, duration = 0.08, volume = 0.032, wave = 'square') {
-  if (!sound || !audio || audio.state !== 'running') return;
-  freqs.forEach((f, i) => {
-    const osc = audio.createOscillator(),
-      gain = audio.createGain(),
-      start = audio.currentTime + i * duration;
-    osc.type = wave;
-    osc.frequency.value = f;
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration * 1.6);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + duration * 1.7);
-  });
+// A returning player who previously muted the whole game starts with both channels muted.
+const effectsOn = read('sound') !== 'off';
+const mixer = new GameAudio(effectsOn, (read('music') ?? read('sound')) !== 'off');
+function audioLabels() {
+  label(
+    'sound',
+    mixer.effectsEnabled ? tr('Вимкнути ефекти', 'Mute effects') : tr('Увімкнути ефекти', 'Unmute effects')
+  );
+  label('music', mixer.musicEnabled ? tr('Вимкнути музику', 'Mute music') : tr('Увімкнути музику', 'Unmute music'));
+  $('music').setAttribute('aria-pressed', String(mixer.musicEnabled));
+  $('sound').setAttribute('aria-pressed', String(mixer.effectsEnabled));
+  Art.icon($('sound').firstElementChild, mixer.effectsEnabled ? 'sound' : 'muted');
 }
 
 function resize() {
@@ -139,8 +128,7 @@ function localize() {
   label('donate', treat + tr(' на Ko-fi', ' on Ko-fi') + newTab);
   $('lang').textContent = tr('EN', 'UA');
   label('lang', tr('English', 'Українська'));
-  label('sound', sound ? tr('Вимкнути звук', 'Mute') : tr('Увімкнути звук', 'Unmute'));
-  Art.icon($('sound').firstElementChild, sound ? 'sound' : 'muted');
+  audioLabels();
   label('help', tr('Як грати', 'How to play'));
   label('pause', tr('Пауза', 'Pause'));
   $('instructions').innerHTML = touch
@@ -164,8 +152,10 @@ function clearInput() {
   document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
   pending = 0;
 }
-function setMode(mode) {
+function setMode(mode, track) {
   screenMode = mode;
+  $('toast').textContent = '';
+  mixer.setScene(mode, track);
   $('stage').dataset.screen = mode;
   clearInput();
   const playing = mode === 'play',
@@ -188,22 +178,69 @@ function notice(msg, seconds = 2) {
   noticeEnd = run.time + seconds;
 }
 const shownTips = new Set();
+function dragonHint(cue) {
+  const dash = touch ? '⚡' : 'X';
+  const jump = touch ? '↑' : tr('Пробіл', 'Space');
+  switch (cue) {
+    case 'waitWave':
+      return tr('Чекай хвилю. Стрибок · ', 'Wait for the wave. Jump · ') + jump;
+    case 'jump':
+      return tr('Стрибай зараз! · ', 'Jump now! · ') + jump;
+    case 'closerLeft':
+      return tr('← Ближче до дракона', '← Move closer');
+    case 'closerRight':
+      return tr('Ближче до дракона →', 'Move closer →');
+    case 'recharge':
+      return tr('Зачекай на ривок', 'Wait for dash to recharge');
+    case 'landing':
+      return tr('Приземлись біля дракона', 'Land beside the dragon');
+    case 'dashRight':
+      return tr('Ривок у дракона → ', 'Dash into the dragon → ') + dash;
+    case 'dashLeft':
+      return tr('← Ривок у дракона · ', '← Dash into the dragon · ') + dash;
+    case 'fanRight':
+      return tr('Стань на вентилятор →', 'Stand on the fan →');
+    case 'fanLeft':
+      return tr('← Повернися на вентилятор', '← Step back onto the fan');
+    case 'lift':
+      return tr('Піднімайся з потоком', 'Ride the updraft');
+    case 'plateLeft':
+      return tr('← Стань на жовту плиту', '← Stand on the gold plate');
+    case 'plateRight':
+      return tr('Стань на жовту плиту →', 'Stand on the gold plate →');
+    case 'decoy':
+      return tr('Ривок із плити для приманки → ', 'Dash off the plate for a decoy → ') + dash;
+    case 'waitCharge':
+      return tr('Стій! Приготуйся стрибати', 'Stop! Get ready to jump');
+    case 'deliver':
+      return tr('Віднеси пакунок у поштомат →', 'Take the parcel to the locker →');
+  }
+}
+function phaseGuide(hp) {
+  if (hp === 3)
+    return tr(
+      'Дочекайся підказки й перестрибни хвилю. Підійди ближче і зроби ривок у дракона.',
+      'Wait for the jump cue. Clear the wave, move closer and dash into the dragon.'
+    );
+  if (hp === 2)
+    return tr(
+      'Стань на вентилятор. Він підніме й утримає тебе навпроти дракона. Зроби ривок праворуч.',
+      'Step onto the fan. When it holds you level with the dragon, dash right.'
+    );
+  if (hp === 1)
+    return tr(
+      'Ривком праворуч залиш на плиті приманку. Зупинись і перестрибни дракона. Коли він оглушений, зроби ривок у його бік.',
+      'Dash right off the plate to leave a decoy. Stop and jump over the charge. Turn and dash at the stunned dragon.'
+    );
+  return dragonHint('deliver');
+}
 function tips() {
   if (!run?.level || run.time < noticeEnd || screenMode !== 'play') return;
-  const { p, level, boss } = run;
+  const { p, level } = run;
   if (level === 6) {
-    const tip = !boss.hp
-      ? tr('Віднеси пакунок у поштомат', 'Take the parcel to the locker')
-      : boss.vulnerable
-        ? tr('Щит зник! Ривок у дракона!', 'Shield down! Dash at the dragon!')
-        : boss.hp === 3
-          ? briefing(6)
-          : boss.hp === 2
-            ? tr('Злети на потоці та вдар ривком', 'Ride the fan, then dash at the dragon')
-            : boss.charging
-              ? tr('Перестрибни дракона!', 'Jump over the charge!')
-              : tr('Ривок із плити залишить приманку', 'Dash off the plate to leave a decoy');
-    setText('notice', tip);
+    const cue = run.dragonCue();
+    $('notice').classList.toggle('action', ['jump', 'dashLeft', 'dashRight', 'decoy'].includes(cue));
+    setText('notice', dragonHint(cue));
     return;
   }
   const tipKey = (d) => (d.exposed ? 'crossing' : d.kind);
@@ -217,7 +254,6 @@ function tips() {
 }
 function start(day = '', level = 0, rules = recording && day === challengeDay ? challengeRules : 2) {
   if (level && level > progress.completed + 1) return;
-  enableAudio();
   run = level ? new Campaign.Delivery(level, onEvent) : new Run(day, onEvent, { rules });
   if (level && collected(level)) run.stamped = true;
   replay = level ? null : new Replay();
@@ -225,7 +261,8 @@ function start(day = '', level = 0, rules = recording && day === challengeDay ? 
   effects = [];
   shake = cameraY = 0;
   shownTips.clear();
-  setMode('play');
+  $('notice').classList.remove('action');
+  setMode('play', level || (day ? 'daily' : 'classic'));
   resize();
   hud();
   notice(
@@ -236,9 +273,9 @@ function start(day = '', level = 0, rules = recording && day === challengeDay ? 
         : day
           ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day)
           : tr('Затисни стрибок, щоб злетіти вище!', 'Hold Jump to go higher!'),
-    level === 6 ? 0.6 : level ? 3.2 : 2
+    level === 6 ? 0 : level ? 3.2 : 2
   );
-  notes([330, 494, 660, 988]);
+  mixer.effect('start');
 }
 function home() {
   run = ghost = replay = null;
@@ -350,6 +387,7 @@ function showPanel(mode) {
       improved = run.score > record;
     if (finished && improved) save(bestKey(key), run.score);
     let message = result;
+    if (level === 6 && !won) message = phaseGuide(run.boss.hp);
     if (level && won) {
       progress.completed = Math.max(progress.completed, level);
       save('delivered', progress.completed);
@@ -454,7 +492,14 @@ function hud() {
           ? 94 + 2 * (3 - run.boss.hp)
           : (94 * run.highWater) / run.arena;
   $('progress').style.width = clamp(run.done && run.lives ? 100 : percent, 0, 100) + '%';
-  setText('sector', run.level ? run.level + '/6 · ' + levelName(run.level) : zones()[run.checkpoint.zone]);
+  setText(
+    'sector',
+    run.level === 6 && run.boss.hp
+      ? levelName(6) + tr(' · Фаза ', ' · Phase ') + (4 - run.boss.hp) + '/3'
+      : run.level
+        ? run.level + '/6 · ' + levelName(run.level)
+        : zones()[run.checkpoint.zone]
+  );
   $('deliveryStamp').hidden = !run.stamp;
   $('deliveryStamp').classList.toggle('collected', !!run.stamped);
   document.querySelector('[data-control=dash]').classList.toggle('charging', run.p.cool > 0);
@@ -476,31 +521,17 @@ function particles(pos, color, count, amount = 0) {
   if (amount) effects.push({ x: pos.x, y: pos.y - 26, dx: 0, dy: -27, life: 0.59, color: '#fff7a4', amount });
 }
 function onEvent(name, pos, amount) {
+  mixer.effect(name, run.chain);
   switch (name) {
-    case 'jump':
-      notes([294, 392], 0.056);
-      break;
     case 'double':
       particles(pos, '#ffeec7', 7);
-      notes([440, 660], 0.055);
-      break;
-    case 'dash':
-      notes([550, 350, 195, 120], 0.035, 0.04, 'triangle');
-      break;
-    case 'belt':
-      notes([166, 119, 166, 119], 0.045, 0.023, 'triangle');
-      break;
-    case 'windup':
-      notes([220, 277, 330, 440], 0.075, 0.023, 'sine');
       break;
     case 'spring':
     case 'fan':
       particles(pos, '#8ffbd9', 10);
-      notes(name === 'spring' ? [320, 520, 800] : [220, 330, 440, 554], 0.056, 0.034, 'triangle');
       break;
     case 'echo':
       particles(pos, '#ffdc63', 10);
-      notes([554, 660, 831], 0.08, 0.036, 'triangle');
       if (run.level !== 6) notice(tr('Відлуння · 2,5 с', 'Echo · 2.5 s'), 1);
       break;
     case 'stamp':
@@ -508,7 +539,6 @@ function onEvent(name, pos, amount) {
       save('stamps', progress.stamps);
       Art.setScarf(progress.stamps === 31);
       particles(pos, '#ffdc63', 22, amount);
-      notes([440, 660, 880, 1108, 1319]);
       notice(
         progress.stamps === 31
           ? tr('Новий шарф!', 'New scarf unlocked!')
@@ -517,24 +547,19 @@ function onEvent(name, pos, amount) {
       break;
     case 'phase':
       noticeEnd = 0;
-      notes([392, 330, 262]);
       break;
     case 'stun':
       particles(pos, '#76ffd1', 18);
-      notes([131, 196, 262]);
       break;
     case 'bit':
-      notes([[660, 784, 880, 988, 1175, 1320, 1568, 1760][(run.chain - 1) % 8]], 0.058, 0.048, 'triangle');
       particles(pos, '#ffec73', 5);
       break;
     case 'squash':
     case 'dragon':
-      notes([185, 277, 415, 622], 0.05);
       particles(pos, '#ff5b90', 19, amount);
       shake = reduceMotion.matches ? 0 : 0.14;
       break;
     case 'checkpoint':
-      notes([523, 660, 784, 1047]);
       if (run.level) {
         notice(tr('Прапорець · ', 'Checkpoint · ') + pos.zone + '/3', 1.2);
         break;
@@ -547,7 +572,6 @@ function onEvent(name, pos, amount) {
       break;
     case 'hurt':
       shake = reduceMotion.matches ? 0 : 0.23;
-      notes([233, 175, 117], 0.09);
       if (run.level === 6) {
         noticeEnd = 0;
         break;
@@ -562,11 +586,9 @@ function onEvent(name, pos, amount) {
       );
       break;
     case 'lost':
-      notes([196, 165, 123, 98], 0.16, 0.045, 'triangle');
       showPanel('lost');
       break;
     case 'won':
-      notes([262, 330, 392, 523, 659, 784, 1047, 1319], 0.115);
       showPanel('won');
       break;
   }
@@ -769,14 +791,26 @@ $('lang').onclick = () => {
   save('lang', lang);
   localize();
 };
-$('sound').onclick = () => {
-  sound = !sound;
-  save('sound', sound ? 'on' : 'off');
-  enableAudio();
-  if (sound) notes([523, 784]);
-  localize();
-  $('sound').blur();
-};
+for (const id of ['music', 'sound']) {
+  $(id).onclick = () => {
+    if (id === 'music') mixer.toggleMusic();
+    else mixer.toggleEffects();
+    save('sound', mixer.effectsEnabled ? 'on' : 'off');
+    save('music', mixer.musicEnabled ? 'on' : 'off');
+    audioLabels();
+    if (!run)
+      toast(
+        id === 'music'
+          ? mixer.musicEnabled
+            ? tr('Музика у грі ввімкнена', 'In-game music on')
+            : tr('Музика вимкнена', 'Music off')
+          : mixer.effectsEnabled
+            ? tr('Ефекти ввімкнені', 'Effects on')
+            : tr('Ефекти вимкнені', 'Effects off')
+      );
+    $(id).blur();
+  };
+}
 $('help').onclick = () => showPanel('help');
 $('campaign').onclick = $('map').onclick = openMap;
 $('start').onclick = () => start(hasChallenge ? challengeDay : '', 0, hasChallenge ? challengeRules : 2);
@@ -792,6 +826,7 @@ function tick(now) {
   const dt = previous ? Math.min(0.075, (now - previous) / 1000) : 0;
   previous = now;
   if (screenMode === 'play') {
+    mixer.schedule();
     accumulator += dt;
     while (accumulator >= STEP && screenMode === 'play') {
       update();
