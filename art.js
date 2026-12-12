@@ -142,6 +142,11 @@ const Art = (() => {
   // Catio is a courier cat. His visor, swinging plug tail and long scarf
   // are separate layers so the same sprite can idle, jump, sprint and brake.
   const sprites = new Map();
+  let specialScarf = false;
+  function setScarf(enabled) {
+    if (enabled !== specialScarf) sprites.clear();
+    specialScarf = enabled;
+  }
   function cat(frame, pose, blink) {
     const key = [frame, pose, blink].join(':');
     if (sprites.has(key)) return sprites.get(key);
@@ -155,9 +160,9 @@ const Art = (() => {
       orange = '#ff7827',
       red = '#d53a38',
       shade = '#8d2846';
-    const berry = '#f23967',
+    const berry = specialScarf ? '#54f4bd' : '#f23967',
       dark = '#501834',
-      mid = '#aa2049';
+      mid = specialScarf ? '#20968a' : '#aa2049';
     const lift = [0, -2, -3, -1, 1, 3, 2, 1][frame];
     const leap = pose === 'jump' || pose === 'dash';
     const stride = pose === 'run' ? [0, 4, 7, 5, 0, -4, -7, -4][frame] : 0;
@@ -231,9 +236,14 @@ const Art = (() => {
       -12,
       2
     );
-    p('#ff9386', -31, -7, -40, -14 + wind, -58, -13 + wind, -62, -16 + wind, -57, -10 + wind, -40, -11 + wind);
+    const trim = specialScarf ? '#eaffaa' : '#ff9386';
+    p(trim, -31, -7, -40, -14 + wind, -58, -13 + wind, -62, -16 + wind, -57, -10 + wind, -40, -11 + wind);
+    if (specialScarf) {
+      for (const x of [-55, -47, -39]) pixelLine(c, gold, x, -14 + wind, x - 3, -9 + wind, 2);
+    }
     p(ink, -19, -5, -36, -5, -44, 0 - wind, -57, -1 - wind, -53, 7 - wind, -42, 8 - wind, -34, 3, -18, 4);
-    p('#bb2354', -20, -3, -35, -3, -43, 2 - wind, -53, 2 - wind, -51, 5 - wind, -43, 6 - wind, -34, 1, -19, 2);
+    const fold = specialScarf ? mid : '#bb2354';
+    p(fold, -20, -3, -35, -3, -43, 2 - wind, -53, 2 - wind, -51, 5 - wind, -43, 6 - wind, -34, 1, -19, 2);
 
     function foot(x, y, forward) {
       c.save();
@@ -414,6 +424,12 @@ const Art = (() => {
     b('#ffa486', 2, -18, 2, 1);
     b('#ffa486', 9, -18, 2, 1);
     c.restore();
+    if (pose === 'echo') {
+      c.resetTransform();
+      c.globalCompositeOperation = 'source-atop';
+      box(c, '#ffbe3d7d', 0, 0, 112, 82);
+      for (let y = 0; y < 82; y += 6) box(c, '#fff0a752', 0, y, 112, 2);
+    }
     sprites.set(key, c.canvas);
     return c.canvas;
   }
@@ -704,6 +720,9 @@ const Art = (() => {
     c.restore();
   }
   const icons = {
+    mail: '11111111111/11000000011/10100000101/10010001001/10001110001/10000000001/11111111111',
+    bag: '00011111000/00010001000/11111111111/11111111111/11110001111/00000000000/11110001111/11111111111/11111111111',
+    map: '11100000111/10111000101/10101111101/10100100101/10100100101/10100100101/11100100111/00111111100',
     cup: '00111111100/11111111111/10111111101/10111111101/01111111110/00011111000/00001110000/00000100000/00001110000/00111111100',
     calendar: '001000100/111111111/100000001/111111111/100000001/101010101/100000001/101010101/111111111',
     play: '1100000/1110000/1111100/1111110/1111111/1111110/1111100/1110000/1100000',
@@ -726,7 +745,7 @@ const Art = (() => {
     const color =
       type === 'cup'
         ? '#ffdb4f'
-        : type === 'play'
+        : (type === 'bag' || type === 'play') && el.closest('.big:not(.secondary)')
           ? '#3a1328'
           : type === 'heart'
             ? dead
@@ -741,5 +760,21 @@ const Art = (() => {
     if (type === 'cup' || (type === 'heart' && !dead)) box(c, '#fff9d6', type === 'cup' ? 4 : 2, 2, 2, 1);
     el.replaceChildren(c.canvas);
   }
-  return { surface, box, pixelLine, oval, sparkle, drawCat, drawLogo, menu, skyline, roof, bit, bug, dragon, icon };
+  return {
+    surface,
+    box,
+    pixelLine,
+    oval,
+    sparkle,
+    drawCat,
+    drawLogo,
+    menu,
+    skyline,
+    roof,
+    bit,
+    bug,
+    dragon,
+    icon,
+    setScarf,
+  };
 })();

@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#20102e" />
     <meta
       name="description"
-      content="Catio: Deploy Rush. Run the rooftops, squash bugs and outsmart the cache dragon in this pixel platformer."
+      content="Catio: Deploy Rush. Deliver five parcels, master the echo dash and outsmart the cache dragon. Play the campaign or race a friend."
     />
     <meta property="og:title" content="Catio: Deploy Rush" />
-    <meta property="og:description" content="One cat. Three lives. One last deploy. Join Catio on today's rooftop run!" />
+    <meta property="og:description" content="Five deliveries, one cache dragon. Play Catio’s rooftop campaign or race a friend." />
     <meta property="og:image" content="https://leonardonedavinci.github.io/catio/assets/cover.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -18,7 +18,9 @@
     <meta property="og:image:alt" content="Catio the courier cat leaps across a pixel skyline at sunset." />
     <link rel="stylesheet" href="style.css" />
     <script defer src="run.js"></script>
+    <script defer src="campaign.js"></script>
     <script defer src="art.js"></script>
+    <script defer src="scenery.js"></script>
     <script defer src="game.js"></script>
   </head>
   <body>
@@ -30,6 +32,7 @@
           <span id="hearts"></span>
           <span id="points"></span>
           <span id="combo"></span>
+          <span id="deliveryStamp" hidden><i data-icon="mail"></i></span>
         </div>
         <div id="tools">
           <div id="links">
@@ -61,7 +64,8 @@
       <div id="home">
         <h1 class="sr">Catio: Deploy Rush</h1>
         <p id="challenge" hidden></p>
-        <button id="start" class="big"><i data-icon="play"></i><span></span></button>
+        <button id="campaign" class="big"><i data-icon="bag"></i><span></span></button>
+        <button id="start" class="big secondary"><i data-icon="play"></i><span></span></button>
         <button id="daily" class="big secondary"><i data-icon="calendar"></i><span></span></button>
       </div>
       <div id="instructions"></div>
@@ -80,9 +84,12 @@
         <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
           <div id="eyebrow"></div>
           <h2 id="heading"></h2>
+          <canvas id="weekend" width="196" height="90" hidden></canvas>
           <div id="body"></div>
+          <div id="atlas" hidden></div>
           <button id="primary" class="big"><i data-icon="play"></i><span></span></button>
           <button id="share" class="big secondary"><i data-icon="share"></i><span></span></button>
+          <button id="map" class="big secondary"><i data-icon="map"></i><span></span></button>
           <button id="back"></button>
         </section>
       </div>

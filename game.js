@@ -13,6 +13,7 @@ let run = null,
   pending = 0,
   screenMode = 'home',
   camera = 0,
+  cameraY = 0,
   homeTime = 0;
 let effects = [],
   noticeEnd = 0,
@@ -44,6 +45,16 @@ const challengeDay = validDay ? date : '';
 const challengeScore = /^\d{1,7}$/.test(query.get('score')) ? Number(query.get('score')) : null;
 const hasChallenge = challengeScore !== null;
 const recording = hasChallenge ? decodeReplay(query.get('ghost')) : null;
+const challengeRules = query.get('v') === '2' ? 2 : 1;
+const progress = {
+  completed: clamp(parseInt(read('delivered'), 10) || 0, 0, 6),
+  stamps: (Number(read('stamps')) || 0) & 31,
+};
+Art.setScarf(progress.stamps === 31);
+const stampCount = () => progress.stamps.toString(2).split('1').length - 1;
+const levelName = (n) => Campaign.levels[n - 1][lang === 'uk' ? 1 : 0];
+const levelKey = (n) => 'campaign-' + n;
+const collected = (n) => (progress.stamps & (1 << (n - 1))) !== 0;
 const dateLabel = (d) => d.slice(6) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4);
 const bestKey = (day) => 'best.' + (day || 'classic');
 const best = (day) => Number(read(bestKey(day))) || 0;
@@ -83,12 +94,14 @@ function resize() {
   style.setProperty('--unit', unit + 'px');
   style.setProperty('--home-x', w * (portrait ? 0.5 : 0.285) + 'px');
   style.setProperty('--home-y', h * (portrait ? 0.678 : 0.515) + 'px');
-  scale = run ? Math.min(w / 263, h / 242, Math.max(h / 286, w / 508)) : unit;
+  const minWidth = run?.level === 6 ? 360 : run?.level ? 302 : 263;
+  scale = run ? Math.min(w / minWidth, h / 242, Math.max(h / 286, w / 508)) : unit;
   width = scene.width = Math.round(w / scale);
   height = scene.height = Math.round(h / scale);
   ground = Math.round(height * (portrait ? 0.695 : touch ? 0.735 : 0.766));
   c.imageSmoothingEnabled = false;
   if (run) camera = targetCam();
+  if (screenMode === 'map') paintMap();
   render();
 }
 function label(id, str) {
@@ -102,8 +115,17 @@ const zones = () =>
   tr(['Дахи', 'Тестовий сервер', 'Продакшн', 'Дракон кешу'], ['Rooftops', 'Staging', 'Production', 'Cache dragon']);
 function localize() {
   document.documentElement.lang = lang;
-  button('start', hasChallenge ? tr('Виклик', 'Challenge') : tr('Грати', 'Play'));
-  button('daily', tr('Забіг дня', 'Daily run'));
+  button('campaign', tr('Кампанія', 'Campaign'));
+  button('start', hasChallenge ? tr('Виклик', 'Challenge') : tr('Класика', 'Classic'));
+  button('daily', tr('Забіг дня', 'Daily'));
+  label('daily', tr('Забіг дня', 'Daily run'));
+  if (hasChallenge) {
+    $('home').insertBefore($('start'), $('campaign'));
+    $('start').classList.remove('secondary');
+    $('campaign').classList.add('secondary');
+    Art.icon($('start').firstElementChild, 'play');
+    Art.icon($('campaign').firstElementChild, 'bag');
+  }
   $('challenge').hidden = !hasChallenge;
   $('home').classList.toggle('has-challenge', hasChallenge);
   $('challenge').textContent =
@@ -153,32 +175,68 @@ function setMode(mode) {
   $('links').hidden = $('lang').hidden = $('help').hidden = !!run;
   $('pause').hidden = !run;
   $('pad').hidden = !playing || !touch;
+  $('stage').classList.toggle('delivery', !!run?.level);
   $('overlay').hidden = !modal;
   $('top').inert = $('home').inert = modal;
   $('notice').hidden = !playing;
-  if (modal) $('primary').focus({ preventScroll: true });
+  if (modal)
+    (mode === 'map' ? $('atlas').querySelector('[aria-current]') : $('primary')).focus({ preventScroll: true });
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 function notice(msg, seconds = 2) {
   $('notice').textContent = msg;
   noticeEnd = run.time + seconds;
 }
-function start(day = '') {
+const shownTips = new Set();
+function tips() {
+  if (!run?.level || run.time < noticeEnd || screenMode !== 'play') return;
+  const { p, level, boss } = run;
+  if (level === 6) {
+    const tip = !boss.hp
+      ? tr('Віднеси пакунок у поштомат', 'Take the parcel to the locker')
+      : boss.vulnerable
+        ? tr('Щит зник! Ривок у дракона!', 'Shield down! Dash at the dragon!')
+        : boss.hp === 3
+          ? briefing(6)
+          : boss.hp === 2
+            ? tr('Злети на потоці та вдар ривком', 'Ride the fan, then dash at the dragon')
+            : boss.charging
+              ? tr('Перестрибни дракона!', 'Jump over the charge!')
+              : tr('Ривок із плити залишить приманку', 'Dash off the plate to leave a decoy');
+    setText('notice', tip);
+    return;
+  }
+  const tipKey = (d) => (d.exposed ? 'crossing' : d.kind);
+  const device = run.devices.find((d) => d.x > p.x - 25 && d.x < p.x + 185 && !shownTips.has(tipKey(d)));
+  if (!device) return;
+  shownTips.add(tipKey(device));
+  if (device.exposed) notice(tr('Внизу прірва! Зроби ривок із плити', 'No walkway! Dash off the gold plate'), 2.4);
+  else if (device.kind === 'plate') notice(briefing(run.roofs.some((r) => r.link === device.link) ? 3 : 5), 2.4);
+  if (device.kind === 'spring') notice(tr('Приземлись на смугастий навіс', 'Land on the striped awning'), 2.2);
+  if (device.kind === 'fan') notice(tr('Дочекайся потоку на решітці', 'Wait on the vent for the updraft'), 2.2);
+}
+function start(day = '', level = 0, rules = recording && day === challengeDay ? challengeRules : 2) {
+  if (level && level > progress.completed + 1) return;
   enableAudio();
-  run = new Run(day, onEvent);
-  replay = new Replay();
-  ghost = recording && day === challengeDay ? new Run(day, () => {}) : null;
+  run = level ? new Campaign.Delivery(level, onEvent) : new Run(day, onEvent, { rules });
+  if (level && collected(level)) run.stamped = true;
+  replay = level ? null : new Replay();
+  ghost = !level && recording && day === challengeDay ? new Run(day, () => {}, { rules }) : null;
   effects = [];
-  shake = 0;
+  shake = cameraY = 0;
+  shownTips.clear();
   setMode('play');
   resize();
   hud();
   notice(
-    ghost
-      ? tr('Наздожени привида! Ціль · ', 'Race the ghost! Target · ') + challengeScore
-      : day
-        ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day)
-        : tr('П’ятниця, 17:59. Останній деплой!', 'Friday, 5:59 PM. One last deploy!')
+    level
+      ? briefing(level)
+      : ghost
+        ? tr('Наздожени привида! Ціль · ', 'Race the ghost! Target · ') + challengeScore
+        : day
+          ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day)
+          : tr('Затисни стрибок, щоб злетіти вище!', 'Hold Jump to go higher!'),
+    level === 6 ? 0.6 : level ? 3.2 : 2
   );
   notes([330, 494, 660, 988]);
 }
@@ -188,28 +246,95 @@ function home() {
   localize();
   resize();
 }
+function paintMap() {
+  $('atlas')
+    .querySelectorAll('canvas')
+    .forEach((thumb, i) => {
+      thumb.height = 46;
+      thumb.width = Math.max(108, Math.round((46 * thumb.clientWidth) / Math.max(1, thumb.clientHeight)));
+      StageArt.preview(thumb, i + 1);
+    });
+}
+function openMap() {
+  const current = run?.level || Math.min(6, progress.completed + 1);
+  home();
+  $('eyebrow').textContent = tr('П’ятниця, 17:59', 'Friday, 5:59 PM');
+  $('heading').textContent = tr('Доставки', 'Deliveries');
+  $('body').textContent =
+    progress.stamps === 31
+      ? tr('Усі марки зібрано! Новий шарф одягнено.', 'All stamps collected! New scarf equipped.')
+      : tr('Марки для нового шарфа · ', 'Stamps for a new scarf · ') + stampCount() + '/5';
+  $('atlas').replaceChildren();
+  Campaign.levels.forEach((_, i) => {
+    const n = i + 1,
+      locked = i > progress.completed;
+    const item = document.createElement('button');
+    item.disabled = locked;
+    if (n === current) item.setAttribute('aria-current', 'step');
+    const thumb = document.createElement('canvas');
+    const name = document.createElement('b');
+    name.textContent = n + '. ' + levelName(n);
+    const status = document.createElement('small');
+    status.textContent = locked
+      ? tr('Закрито', 'Locked')
+      : i < progress.completed
+        ? tr('Доставлено', 'Delivered')
+        : tr('Грати', 'Play');
+    if (collected(n)) status.textContent += tr(' · Марка ✓', ' · Stamp ✓');
+    item.append(thumb, name, status);
+    item.onclick = () => start('', n);
+    $('atlas').appendChild(item);
+  });
+  $('primary').hidden = $('map').hidden = $('share').hidden = $('weekend').hidden = true;
+  $('atlas').hidden = false;
+  $('back').textContent = tr('У меню', 'Main menu');
+  setMode('map');
+  paintMap();
+}
+function briefing(n) {
+  return [
+    tr('Затисни стрибок, щоб злетіти вище!', 'Hold Jump to go higher!'),
+    tr('Стрілки показують напрям стрічки', 'Watch the arrows on the belts'),
+    tr('Ривок із жовтої плити вмикає міст', 'Dash from the gold plate to power the bridge'),
+    tr('Стань на вентилятор і затисни стрибок', 'Stand on a fan and hold Jump as you rise'),
+    tr('Ривок із плити вмикає вентилятор', 'Dash from the plate to power the fan'),
+    tr('Перестрибни хвилю, тоді бий ривком', 'Jump over the wave, then dash at the dragon'),
+  ][n - 1];
+}
 function showPanel(mode) {
   const help = mode === 'help',
     paused = mode === 'paused',
     won = mode === 'won';
   const finished = !help && !paused;
   const day = run?.day;
-  const caption = day ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day) : 'Catio · Deploy Rush';
+  const level = run?.level,
+    final = level === 6 && won;
+  $('atlas').hidden = true;
+  $('primary').hidden = false;
+  $('weekend').hidden = !final;
+  if (final) StageArt.weekend($('weekend'), progress.stamps === 31);
+  const caption = level
+    ? level + '/6 · ' + levelName(level)
+    : day
+      ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day)
+      : 'Catio · Deploy Rush';
   $('eyebrow').textContent = caption;
   $('heading').textContent = help
     ? tr('Як грати', 'How to play')
     : paused
       ? tr('Пауза', 'Paused')
       : won
-        ? tr('Деплой вдався!', 'Deployed!')
+        ? level && !final
+          ? tr('Доставлено!', 'Delivered!')
+          : tr('Деплой вдався!', 'Deployed!')
         : tr('Відкат!', 'Rolled back!');
   if (help) {
     $('body').innerHTML = tr(
-      '<p>Збери біти на дахах і здолай дракона кешу. Довша серія дає до ×5 очок.</p><p><b>← → або A D</b> — рух. <b>Пробіл</b> — стрибок. Натисни ще раз у повітрі, щоб стрибнути вдруге.</p><p><b>X або Shift</b> — ривок. Стрибай на баги або пробивай їх ривком. Дракон витримає три удари.</p><p>На телефоні користуйся кнопками внизу екрана. Забіг дня оновлюється о 00:00 UTC.</p>',
-      '<p>Collect bits on the rooftops and beat the cache dragon. Chain pickups for up to ×5 points.</p><p><b>← → or A D</b> to move. <b>Space</b> to jump. Press again in midair to double jump.</p><p><b>X or Shift</b> to dash. Stomp bugs or dash through them. Hit the dragon three times.</p><p>On mobile, use the buttons at the bottom. Daily runs reset at midnight UTC.</p>'
+      '<p>Достав п’ять пакунків і здолай дракона. Знайди на кожному маршруті конверт із маркою для нового шарфа.</p><p><b>← → або A D</b> — рух. Затисни <b>пробіл</b> для високого стрибка. Натисни ще раз у повітрі для подвійного.</p><p><b>X або Shift</b> — ривок крізь багів. Ривок із жовтої плити залишає відлуння на 2,5 с. На телефоні користуйся кнопками внизу.</p><p>У класиці та забігу дня збирай біти серіями до ×5 і кидай виклик друзям. Новий забіг щодня о 00:00 UTC.</p>',
+      '<p>Deliver five parcels and beat the cache dragon. Find a stamped envelope on each route to unlock a scarf.</p><p><b>← → or A D</b> to move. Hold <b>Space</b> to jump higher. Press again in midair to double jump.</p><p><b>X or Shift</b> to dash through bugs. Dash off a gold plate to leave an echo for 2.5 seconds. On mobile, use the buttons below.</p><p>In Classic and Daily, chain bits for up to ×5 points and race friends. Daily runs reset at midnight UTC.</p>'
     );
   } else {
-    const target = challengeDay === day && hasChallenge;
+    const target = !level && challengeDay === day && hasChallenge;
     const result =
       target && finished
         ? run.score > challengeScore
@@ -220,12 +345,23 @@ function showPanel(mode) {
           : paused
             ? tr('Час зупинено.', 'Timer stopped.')
             : tr('А локально ж працювало…', 'But it worked on my machine…');
-    const record = best(day),
+    const key = level ? levelKey(level) : day;
+    const record = best(key),
       improved = run.score > record;
-    if (finished && improved) save(bestKey(day), run.score);
+    if (finished && improved) save(bestKey(key), run.score);
+    let message = result;
+    if (level && won) {
+      progress.completed = Math.max(progress.completed, level);
+      save('delivered', progress.completed);
+      if (!final)
+        message = run.stamped
+          ? tr('Марка в колекції · ', 'Stamp collected · ') + stampCount() + '/5'
+          : tr('Спробуй ще раз заради марки!', 'Replay to find the hidden stamp!');
+      if (level === 5 && progress.stamps === 31) message = tr('Новий шарф одягнено!', 'New scarf equipped!');
+    }
     $('body').innerHTML =
       '<p>' +
-      result +
+      message +
       '</p><p><b>' +
       run.score +
       tr(' очок', ' pts') +
@@ -236,16 +372,33 @@ function showPanel(mode) {
       (finished && improved ? tr('Новий рекорд!', 'New best!') : tr('Рекорд · ', 'Best · ') + record) +
       '</p>';
   }
-  $('share').hidden = !finished;
+  $('share').hidden = !finished || !!level;
+  $('map').hidden = !level;
+  button('map', tr('Вибір рівня', 'Level select'));
   button('share', tr('Кинути виклик', 'Challenge a friend'));
-  button('primary', help ? tr('Грати', 'Play') : paused ? tr('Продовжити', 'Resume') : tr('Ще раз', 'Try again'));
+  button(
+    'primary',
+    help
+      ? tr('Грати', 'Play')
+      : paused
+        ? tr('Продовжити', 'Resume')
+        : level && won
+          ? final
+            ? tr('Вихідні!', 'Weekend!')
+            : tr('Далі', 'Next delivery')
+          : tr('Ще раз', 'Try again')
+  );
   $('back').textContent = tr('У меню', 'Main menu');
   setMode(mode);
   $('panel').scrollTop = 0;
 }
 function primary() {
   if (screenMode === 'paused') setMode('play');
-  else start(run?.day ?? challengeDay);
+  else if (screenMode === 'map') $('atlas').querySelector('[aria-current]').click();
+  else if (run?.level && screenMode === 'won') run.level === 6 ? home() : start('', run.level + 1);
+  else if (run) start(run.day, run.level, run.rules);
+  else if (hasChallenge) start(challengeDay, 0, challengeRules);
+  else openMap();
 }
 let timeout;
 function toast(message) {
@@ -255,6 +408,7 @@ function toast(message) {
 }
 async function share() {
   const url = new URL('https://leonardonedavinci.github.io/catio/');
+  if (run.rules === 2) url.searchParams.set('v', '2');
   if (run.day) url.searchParams.set('day', run.day);
   url.searchParams.set('score', run.score);
   if (replay.data) url.searchParams.set('ghost', replay.data);
@@ -263,8 +417,7 @@ async function share() {
     'I scored ' + run.score + ' in Catio. Can you beat me?'
   );
   try {
-    if (navigator.share && touch)
-      return await navigator.share({ title: document.title, text, url: url.href });
+    if (navigator.share && touch) return await navigator.share({ title: document.title, text, url: url.href });
   } catch (e) {
     if (e.name === 'AbortError') return;
   }
@@ -292,11 +445,21 @@ function hud() {
   life.setAttribute('aria-label', tr('Життя · ', 'Lives · ') + run.lives);
   setText('points', points(run.score));
   setText('combo', run.multiplier > 1 ? '×' + run.multiplier : '');
-  $('progress').style.width =
-    (run.boss.active ? 94 + 2 * (3 - run.boss.hp) : (94 * run.highWater) / run.arena) + '%';
-  setText('sector', zones()[run.checkpoint.zone]);
+  const percent =
+    run.level === 6
+      ? (3 - run.boss.hp) * 32
+      : run.level
+        ? (100 * run.highWater) / (run.locker - 14)
+        : run.boss.active
+          ? 94 + 2 * (3 - run.boss.hp)
+          : (94 * run.highWater) / run.arena;
+  $('progress').style.width = clamp(run.done && run.lives ? 100 : percent, 0, 100) + '%';
+  setText('sector', run.level ? run.level + '/6 · ' + levelName(run.level) : zones()[run.checkpoint.zone]);
+  $('deliveryStamp').hidden = !run.stamp;
+  $('deliveryStamp').classList.toggle('collected', !!run.stamped);
   document.querySelector('[data-control=dash]').classList.toggle('charging', run.p.cool > 0);
-  if (run.time >= noticeEnd && $('notice').textContent) $('notice').textContent = '';
+  if (run.level !== 6 && run.time >= noticeEnd) setText('notice', '');
+  tips();
 }
 
 function particles(pos, color, count, amount = 0) {
@@ -324,6 +487,42 @@ function onEvent(name, pos, amount) {
     case 'dash':
       notes([550, 350, 195, 120], 0.035, 0.04, 'triangle');
       break;
+    case 'belt':
+      notes([166, 119, 166, 119], 0.045, 0.023, 'triangle');
+      break;
+    case 'windup':
+      notes([220, 277, 330, 440], 0.075, 0.023, 'sine');
+      break;
+    case 'spring':
+    case 'fan':
+      particles(pos, '#8ffbd9', 10);
+      notes(name === 'spring' ? [320, 520, 800] : [220, 330, 440, 554], 0.056, 0.034, 'triangle');
+      break;
+    case 'echo':
+      particles(pos, '#ffdc63', 10);
+      notes([554, 660, 831], 0.08, 0.036, 'triangle');
+      if (run.level !== 6) notice(tr('Відлуння · 2,5 с', 'Echo · 2.5 s'), 1);
+      break;
+    case 'stamp':
+      progress.stamps |= 1 << (run.level - 1);
+      save('stamps', progress.stamps);
+      Art.setScarf(progress.stamps === 31);
+      particles(pos, '#ffdc63', 22, amount);
+      notes([440, 660, 880, 1108, 1319]);
+      notice(
+        progress.stamps === 31
+          ? tr('Новий шарф!', 'New scarf unlocked!')
+          : tr('Марка · ', 'Stamp · ') + stampCount() + '/5'
+      );
+      break;
+    case 'phase':
+      noticeEnd = 0;
+      notes([392, 330, 262]);
+      break;
+    case 'stun':
+      particles(pos, '#76ffd1', 18);
+      notes([131, 196, 262]);
+      break;
     case 'bit':
       notes([[660, 784, 880, 988, 1175, 1320, 1568, 1760][(run.chain - 1) % 8]], 0.058, 0.048, 'triangle');
       particles(pos, '#ffec73', 5);
@@ -336,6 +535,10 @@ function onEvent(name, pos, amount) {
       break;
     case 'checkpoint':
       notes([523, 660, 784, 1047]);
+      if (run.level) {
+        notice(tr('Прапорець · ', 'Checkpoint · ') + pos.zone + '/3', 1.2);
+        break;
+      }
       notice(
         pos.zone === 3
           ? tr('Стрибай на дракона або роби ривок!', 'Stomp or dash through the dragon!')
@@ -345,10 +548,16 @@ function onEvent(name, pos, amount) {
     case 'hurt':
       shake = reduceMotion.matches ? 0 : 0.23;
       notes([233, 175, 117], 0.09);
+      if (run.level === 6) {
+        noticeEnd = 0;
+        break;
+      }
       notice(
-        run.lives === 2
-          ? tr('Ще раз у повітрі — подвійний стрибок!', 'Jump again in the air to double jump!')
-          : tr('Останнє життя!', 'Last life!'),
+        pos.y <= 92
+          ? tr('Ривок або стрибок на бага!', 'Dash through a bug or land on it!')
+          : run.lives === 2
+            ? tr('Ще раз у повітрі — подвійний стрибок!', 'Jump again in the air to double jump!')
+            : tr('Останнє життя!', 'Last life!'),
         1.65
       );
       break;
@@ -363,16 +572,21 @@ function onEvent(name, pos, amount) {
   }
 }
 function targetCam() {
+  if (run.level === 6) return (run.end - width) / 2;
   return clamp(run.p.x - width * 0.305, 0, Math.max(0, run.end - width + 18));
 }
 function update() {
   const mask = Number(keys.has('left')) + 2 * Number(keys.has('right')) + 4 * Number(keys.has('jump')) + pending;
   pending = 0;
   if (ghost) ghost.step(recording.get(replay.frame) ?? ghost.lastMask ?? 0);
-  replay.record(mask);
+  replay?.record(mask);
   run.step(mask);
   const target = targetCam();
   camera = Math.abs(target - camera) > width * 0.5 ? target : camera + (target - camera) * 0.102;
+  if (run.level) {
+    const offset = Math.max(0, -run.p.y - Math.min(70, height * 0.21)) - clamp(run.p.y, 0, 20);
+    cameraY += (offset - cameraY) * 0.085;
+  }
   shake = Math.max(0, shake - STEP);
   for (const item of effects) {
     item.x += item.dx * STEP;
@@ -397,14 +611,15 @@ function render() {
   const t = run.time,
     p = run.p,
     offset = Math.round(camera);
-  Art.skyline(c, width, height, t, offset, false, portrait);
+  StageArt.background(c, width, height, t, offset, portrait, run.level);
   c.save();
-  c.translate(-offset, ground + Math.round(shake * 9 * Math.sin(t * 90)));
+  c.translate(-offset, ground + Math.round(cameraY + shake * 9 * Math.sin(t * 90)));
   for (const roof of run.roofs) {
     if (roof.x + roof.w < offset - 30 || roof.x > offset + width + 30) continue;
     if (roof.checkpoint && roof.x !== 0) marker(roof.x + 15, roof.y, run.checkpoint.x >= roof.x);
-    Art.roof(c, roof.x, roof.y, roof.w, height, roof.zone % 3);
+    StageArt.platform(c, roof, height, t, run.level);
   }
+  if (run.level) StageArt.props(c, run, t, offset, width);
   for (const bit of run.bits) {
     if (bit.taken || bit.x < offset - 10 || bit.x > offset + width + 10) continue;
     Art.bit(c, bit.x, bit.y + Math.sin(t * 4 + bit.x * 0.1) * 1.6);
@@ -414,7 +629,8 @@ function render() {
     if (bug.alive && bug.x >= offset - 20 && bug.x < offset + width + 20) Art.bug(c, bug.x, bug.y, t);
   }
   const boss = run.boss;
-  if (boss.hp && boss.x < offset + width + 80) {
+  if ((!run.level || run.level === 6) && boss.hp && boss.x < offset + width + 80) {
+    if (run.level === 6) StageArt.battle(c, boss, t);
     c.globalAlpha = boss.hit > 0 ? 0.52 : 1;
     Art.dragon(c, boss.x, boss.y, t, boss.dir, boss.hp);
     c.globalAlpha = 1;
@@ -499,7 +715,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyR' && run) {
-    start(run.day);
+    start(run.day, run.level, run.rules);
     return;
   }
   if (screenMode !== 'play') {
@@ -562,7 +778,8 @@ $('sound').onclick = () => {
   $('sound').blur();
 };
 $('help').onclick = () => showPanel('help');
-$('start').onclick = () => start(challengeDay);
+$('campaign').onclick = $('map').onclick = openMap;
+$('start').onclick = () => start(hasChallenge ? challengeDay : '', 0, hasChallenge ? challengeRules : 2);
 $('daily').onclick = () => start(today());
 $('primary').onclick = primary;
 $('share').onclick = share;

@@ -47,8 +47,9 @@ function route(day) {
 }
 
 class Run {
-  constructor(day, emit) {
-    Object.assign(this, route(day));
+  constructor(day, emit, { course = route(day), rules = 2 } = {}) {
+    Object.assign(this, course);
+    this.rules = rules;
     this.day = day;
     this.emit = emit;
     this.score = 0;
@@ -66,7 +67,9 @@ class Run {
   spawn() {
     this.p = {
       x: this.checkpoint.x + 43,
-      y: 0,
+      y: this.checkpoint.y,
+      floor: this.checkpoint,
+      launch: 0,
       vx: 0,
       vy: 0,
       dir: 1,
@@ -116,6 +119,13 @@ class Run {
     }
     p.invuln = Math.max(0, p.invuln - dt);
     p.cool = Math.max(0, p.cool - dt);
+    p.launch = Math.max(0, p.launch - dt);
+    // Let a grounded jump interrupt a dash, including presses one tick apart.
+    // Version 1 is reserved for old ghost links that recorded the original controls.
+    if (this.rules >= 2 && p.dash && this.jumpBuffer > 0 && p.coyote > 0) {
+      p.dash = 0;
+      p.vx = p.dir * 152;
+    }
     if (p.dash > 0 && p.dash <= dt) p.vx = p.dir * 152;
     p.dash = Math.max(0, p.dash - dt);
     const direction = ((mask >> 1) & 1) - (mask & 1);
@@ -129,10 +139,11 @@ class Run {
         if (second) p.extra = false;
         this.jumpBuffer = p.coyote = 0;
         p.vy = second ? -270 : -300;
+        if (this.rules >= 2) p.launch = 0.065;
         p.grounded = false;
         this.emit(second ? 'double' : 'jump', p);
       }
-      if (this.dashBuffer > 0 && !p.cool) {
+      if (this.dashBuffer > 0 && !p.cool && !p.launch) {
         this.dashBuffer = 0;
         p.dash = 0.125;
         p.cool = 0.83;
@@ -151,10 +162,14 @@ class Run {
     this.highWater = Math.max(p.x, this.highWater);
     p.y += p.vy * dt;
     p.grounded = false;
+    const support = p.floor;
+    p.floor = null;
     for (const roof of this.roofs) {
-      if (p.x < roof.x - 5 || p.x > roof.x + roof.w + 5 || prevY > roof.y || p.y < roof.y) continue;
+      const top = support === roof ? roof.y : (roof.prevY ?? roof.y);
+      if (roof.off || p.x < roof.x - 5 || p.x > roof.x + roof.w + 5 || prevY > top || p.y < roof.y) continue;
       p.y = roof.y;
       p.grounded = true;
+      p.floor = roof;
       p.vy = 0;
       p.coyote = 0.09;
       p.extra = true;
@@ -175,6 +190,7 @@ class Run {
     for (const bug of this.bugs) {
       if (!bug.alive) continue;
       bug.x = bug.base + bug.range * Math.sin(this.time * 2.7 + bug.phase);
+      if (bug.flight) bug.y = bug.altitude + Math.cos(this.time * 2.7 + bug.phase) * bug.flight;
       if (Math.abs(p.x - bug.x) > 15 || p.y < bug.y - 15 || p.y > bug.y + 17) continue;
       const stomp = p.vy >= 0 && prevY < bug.y - 8;
       if (stomp || p.dash) {
@@ -186,9 +202,9 @@ class Run {
         }
       } else if (!p.invuln) return this.hurt();
     }
-    if (p.x >= this.arena || this.boss.active) this.dragon(prevY);
+    if (p.x >= this.arena || this.boss.active) this.atArena(prevY);
   }
-  dragon(prevY) {
+  atArena(prevY) {
     const b = this.boss,
       p = this.p;
     b.active = true;
@@ -273,4 +289,4 @@ function decodeReplay(data) {
   return changes;
 }
 // The same simulation is usable in the browser and in Node's test runner.
-if (typeof module !== 'undefined') module.exports = { Run, Replay, decodeReplay, route };
+if (typeof module !== 'undefined') module.exports = { Run, Replay, decodeReplay, route, STEP };
