@@ -1,8 +1,8 @@
 # Catio · Deploy Rush
 
-[![Catio, a courier cat racing across the rooftops at sunset](assets/cover.png)](https://leonardonedavinci.github.io/claudio/)
+[![Catio, a courier cat racing across the rooftops at sunset](assets/cover.png)](https://leonardonedavinci.github.io/catio/)
 
-**[Play in your browser](https://leonardonedavinci.github.io/claudio/)** · [GitHub](https://github.com/leonardonedavinci/claudio) · [Buy Catio a Treat on Ko-fi](https://ko-fi.com/beatcoden)
+**[Play in your browser](https://leonardonedavinci.github.io/catio/)** · [GitHub](https://github.com/leonardonedavinci/catio) · [Buy Catio a Treat on Ko-fi](https://ko-fi.com/beatcoden)
 
 The game starts in English and supports keyboard and touch controls. Use the UA / EN button on the main menu to switch languages. Your browser remembers your choice.
 

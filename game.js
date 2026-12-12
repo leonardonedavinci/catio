@@ -254,7 +254,7 @@ function toast(message) {
   timeout = setTimeout(() => ($('toast').textContent = ''), 2500);
 }
 async function share() {
-  const url = new URL('https://leonardonedavinci.github.io/claudio/');
+  const url = new URL('https://leonardonedavinci.github.io/catio/');
   if (run.day) url.searchParams.set('day', run.day);
   url.searchParams.set('score', run.score);
   if (replay.data) url.searchParams.set('ghost', replay.data);
