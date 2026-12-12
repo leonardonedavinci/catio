@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="uk">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#20102e" />
     <meta
       name="description"
-      content="Claudio: Deploy Rush. Run the rooftops, squash bugs and outsmart the cache dragon in this pixel platformer."
+      content="Catio: Deploy Rush. Run the rooftops, squash bugs and outsmart the cache dragon in this pixel platformer."
     />
-    <meta property="og:title" content="Claudio: Deploy Rush" />
-    <meta property="og:description" content="One cat. Three lives. One last deploy. Try today's rooftop run!" />
+    <meta property="og:title" content="Catio: Deploy Rush" />
+    <meta property="og:description" content="One cat. Three lives. One last deploy. Join Catio on today's rooftop run!" />
     <meta property="og:image" content="https://leonardonedavinci.github.io/claudio/assets/cover.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>Claudio: Deploy Rush</title>
+    <title>Catio: Deploy Rush</title>
     <link rel="icon" href="assets/cat.png" />
-    <meta property="og:image:alt" content="Claudio the courier cat leaps across a pixel skyline at sunset." />
+    <meta property="og:image:alt" content="Catio the courier cat leaps across a pixel skyline at sunset." />
     <link rel="stylesheet" href="style.css" />
     <script defer src="run.js"></script>
     <script defer src="art.js"></script>
@@ -25,14 +25,30 @@
     <main id="stage" data-screen="home">
       <canvas id="scene" aria-hidden="true"></canvas>
       <div id="top">
-        <div id="best"><i data-icon="cup"></i><span id="bestText"></span></div>
+        <div id="best"><i data-icon="cup"></i><span><span id="bestLabel"></span><span id="bestText"></span></span></div>
         <div id="hud" hidden>
           <span id="hearts"></span>
           <span id="points"></span>
           <span id="combo"></span>
         </div>
         <div id="tools">
-          <button id="lang" class="key">EN</button>
+          <div id="links">
+            <a id="github" class="key" href="https://github.com/leonardonedavinci/claudio"
+               target="_blank" rel="noopener noreferrer">
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+              </svg>
+              <span>GitHub</span>
+            </a>
+            <a id="donate" class="key" href="https://ko-fi.com/beatcoden" target="_blank" rel="noopener noreferrer">
+              <svg aria-hidden="true" viewBox="0 0 18 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M0 2h16v1h2v7h-2v1h-3v2h-2v1H2v-1H1v-2H0zm13 3v4h2V5z" />
+                <path fill="#ed385c" d="M2 5h1V4h3v1h1V4h3v1h1v3h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2z" />
+              </svg>
+              <span>Buy Catio a Treat</span>
+            </a>
+          </div>
+          <button id="lang" class="key">UA</button>
           <button id="sound" class="key"><i data-icon="sound"></i></button>
           <button id="help" class="key">?</button>
           <button id="pause" class="key" hidden><i data-icon="pause"></i></button>
@@ -43,7 +59,7 @@
         <span id="sector"></span>
       </div>
       <div id="home">
-        <h1 class="sr">Claudio: Deploy Rush</h1>
+        <h1 class="sr">Catio: Deploy Rush</h1>
         <p id="challenge" hidden></p>
         <button id="start" class="big"><i data-icon="play"></i><span></span></button>
         <button id="daily" class="big secondary"><i data-icon="calendar"></i><span></span></button>
@@ -71,7 +87,7 @@
         </section>
       </div>
       <output id="toast" aria-live="polite"></output>
-      <noscript>Для гри ввімкніть JavaScript. Enable JavaScript to play.</noscript>
+      <noscript>Enable JavaScript to play.</noscript>
     </main>
   </body>
 </html>

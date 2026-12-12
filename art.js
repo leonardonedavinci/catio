@@ -48,28 +48,27 @@ const Art = (() => {
   }
   const glyphs = {
     C: ['0111110', '1111111', '1100011', '1100000', '1100000', '1100000', '1100011', '1111111', '0111110'],
-    L: ['1100000', '1100000', '1100000', '1100000', '1100000', '1100000', '1100000', '1111111', '1111111'],
     A: ['0011100', '0111110', '1110111', '1100011', '1100011', '1111111', '1111111', '1100011', '1100011'],
-    U: ['1100011', '1100011', '1100011', '1100011', '1100011', '1100011', '1100011', '1111111', '0111110'],
-    D: ['1111100', '1111110', '1100111', '1100011', '1100011', '1100011', '1100111', '1111110', '1111100'],
+    T: ['1111111', '1111111', '0011100', '0011100', '0011100', '0011100', '0011100', '0011100', '0011100'],
     I: ['11111', '11111', '01110', '01110', '01110', '01110', '01110', '11111', '11111'],
     O: ['0111110', '1111111', '1100011', '1100011', '1100011', '1100011', '1100011', '1111111', '0111110'],
   };
   function wordmark() {
     const c = surface(245, 86);
     const cells = [];
+    const cellWidth = 6;
     let x = 14;
-    for (const letter of 'CLAUDIO') {
+    for (const letter of 'CATIO') {
       const lines = glyphs[letter];
       lines.forEach((row, i) => {
         [...row].forEach((value, j) => {
-          if (value === '1') cells.push([x + j * 4, 11 + i * 5, lines[i - 1]?.[j] !== '1', row[j - 1] !== '1']);
+          if (value === '1') cells.push([x + j * cellWidth, 11 + i * 5, lines[i - 1]?.[j] !== '1', row[j - 1] !== '1']);
         });
       });
-      x += lines[0].length * 4 + 5;
+      x += lines[0].length * cellWidth + 5;
     }
     const layer = (edge, dy, color) => {
-      for (const [px, py] of cells) box(c, color, px - edge, py + dy - edge, 4 + edge * 2, 5 + edge * 2);
+      for (const [px, py] of cells) box(c, color, px - edge, py + dy - edge, cellWidth + edge * 2, 5 + edge * 2);
     };
     layer(5, 6, '#1c102c');
     layer(5, 2, '#1c102c');
@@ -89,8 +88,8 @@ const Art = (() => {
         '#ff722c',
         '#ff5936',
       ][(py - 11) / 5];
-      box(c, color, px, py, 4, 5);
-      if (top) box(c, '#fffbd9', px, py, 4, 2);
+      box(c, color, px, py, cellWidth, 5);
+      if (top) box(c, '#fffbd9', px, py, cellWidth, 2);
       if (left) box(c, '#fff196', px, py, 1, 5);
     }
     const small = {
@@ -140,7 +139,7 @@ const Art = (() => {
     c.drawImage(logo, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), h);
   }
 
-  // Claudio is a courier cat. His visor, swinging plug tail and long scarf
+  // Catio is a courier cat. His visor, swinging plug tail and long scarf
   // are separate layers so the same sprite can idle, jump, sprint and brake.
   const sprites = new Map();
   function cat(frame, pose, blink) {

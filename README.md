@@ -1,10 +1,12 @@
-# Claudio · Deploy Rush
+# Catio · Deploy Rush
 
-[![Claudio, a courier cat racing across the rooftops at sunset](assets/cover.png)](https://leonardonedavinci.github.io/claudio/)
+[![Catio, a courier cat racing across the rooftops at sunset](assets/cover.png)](https://leonardonedavinci.github.io/claudio/)
 
-**[Play in your browser](https://leonardonedavinci.github.io/claudio/)** · English and Ukrainian · Keyboard and touch
+**[Play in your browser](https://leonardonedavinci.github.io/claudio/)** · [GitHub](https://github.com/leonardonedavinci/claudio) · [Buy Catio a Treat on Ko-fi](https://ko-fi.com/beatcoden)
 
-It's Friday, 5:59 PM. One tiny courier cat has to ship the last deploy before the weekend. Collect bits, squash bugs, and beat the cache dragon in three hits.
+The game starts in English and supports keyboard and touch controls. Use the UA / EN button on the main menu to switch languages. Your browser remembers your choice.
+
+It's Friday, 5:59 PM. Catio, a tiny courier cat, has one last deploy to deliver before the weekend. Collect bits, squash bugs, and beat the cache dragon in three hits.
 
 | Action      | Keyboard              | Touch                 |
 | ----------- | --------------------- | --------------------- |

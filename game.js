@@ -30,7 +30,7 @@ function save(key, value) {
     localStorage.setItem('cr.' + key, String(value));
   } catch {}
 }
-let lang = read('lang') || (/^uk/i.test(navigator.language) ? 'uk' : 'en');
+let lang = read('lang') === 'uk' ? 'uk' : 'en';
 const tr = (uk, en) => (lang === 'uk' ? uk : en);
 const today = () => new Date().toISOString().slice(0, 10).replaceAll('-', '');
 const query = new URLSearchParams(location.search);
@@ -108,7 +108,13 @@ function localize() {
   $('home').classList.toggle('has-challenge', hasChallenge);
   $('challenge').textContent =
     (challengeDay ? dateLabel(challengeDay) + ' · ' : '') + tr('Побий ', 'Beat ') + challengeScore;
-  $('bestText').textContent = tr('Рекорд ', 'Best ') + points(best(''));
+  $('bestLabel').textContent = tr('Рекорд ', 'Best ');
+  $('bestText').textContent = points(best(''));
+  const newTab = tr(' (відкриється в новій вкладці)', ' (opens in a new tab)');
+  label('github', tr('Catio на GitHub', 'Catio on GitHub') + newTab);
+  const treat = tr('Пригостити Catio', 'Buy Catio a Treat');
+  button('donate', treat);
+  label('donate', treat + tr(' на Ko-fi', ' on Ko-fi') + newTab);
   $('lang').textContent = tr('EN', 'UA');
   label('lang', tr('English', 'Українська'));
   label('sound', sound ? tr('Вимкнути звук', 'Mute') : tr('Увімкнути звук', 'Unmute'));
@@ -144,7 +150,7 @@ function setMode(mode) {
     modal = !playing && mode !== 'home';
   $('home').hidden = $('instructions').hidden = $('best').hidden = !!run;
   $('hud').hidden = $('meter').hidden = !run;
-  $('lang').hidden = $('help').hidden = !!run;
+  $('links').hidden = $('lang').hidden = $('help').hidden = !!run;
   $('pause').hidden = !run;
   $('pad').hidden = !playing || !touch;
   $('overlay').hidden = !modal;
@@ -188,7 +194,7 @@ function showPanel(mode) {
     won = mode === 'won';
   const finished = !help && !paused;
   const day = run?.day;
-  const caption = day ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day) : 'Claudio · Deploy Rush';
+  const caption = day ? tr('Забіг дня · ', 'Daily run · ') + dateLabel(day) : 'Catio · Deploy Rush';
   $('eyebrow').textContent = caption;
   $('heading').textContent = help
     ? tr('Як грати', 'How to play')
@@ -253,12 +259,12 @@ async function share() {
   url.searchParams.set('score', run.score);
   if (replay.data) url.searchParams.set('ghost', replay.data);
   const text = tr(
-    'У мене ' + run.score + ' очок у Claudio. Поб’єш?',
-    'I scored ' + run.score + ' in Claudio. Can you beat me?'
+    'У мене ' + run.score + ' очок у Catio. Поб’єш?',
+    'I scored ' + run.score + ' in Catio. Can you beat me?'
   );
   try {
     if (navigator.share && touch)
-      return await navigator.share({ title: 'Claudio: Deploy Rush', text, url: url.href });
+      return await navigator.share({ title: document.title, text, url: url.href });
   } catch (e) {
     if (e.name === 'AbortError') return;
   }
