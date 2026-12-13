@@ -23,6 +23,32 @@ test('Jump, double jump, then no third jump until landing', () => {
   assert.ok(game.p.grounded && game.p.extra);
 });
 
+test('Letting go at the ledge stops Catio on the roof, walking on still drops off', () => {
+  for (const dir of [1, -1]) {
+    for (const overhang of [-2, 0, 2, 4.9]) {
+      const game = new Run('', () => {});
+      const roof = game.roofs[1];
+      const edge = dir === 1 ? roof.x + roof.w : roof.x;
+      // Release the controls at full running speed with the paws over the edge.
+      Object.assign(game.p, { x: edge + dir * overhang, y: roof.y, floor: roof, vx: dir * 152, dir, invuln: 99 });
+      for (let n = 0; n < 240; n++) game.step(0);
+      assert.equal(game.p.floor, roof, `dir ${dir}, overhang ${overhang}`);
+      assert.equal(game.p.vx, 0);
+      assert.equal(game.lives, 3);
+    }
+  }
+  const walker = new Run('', () => {});
+  const roof = walker.roofs[0];
+  Object.assign(walker.p, { x: roof.x + roof.w - 2 });
+  for (let n = 0; n < 12; n++) walker.step(2);
+  assert.equal(walker.p.floor, null);
+  // Version 2 links keep the old slide so their ghosts replay exactly.
+  const old = new Run('', () => {}, { rules: 2 });
+  while (old.p.x < roof.x + roof.w) old.step(2);
+  for (let n = 0; n < 60; n++) old.step(0);
+  assert.equal(old.p.floor, null);
+});
+
 test('A fall costs a life and returns to the last flag', () => {
   const game = new Run('', () => {});
   const flag = game.roofs[5];

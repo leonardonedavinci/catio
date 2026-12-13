@@ -1,6 +1,8 @@
 /* Simulation units are logical pixels and seconds. Y = 0 is the first roof.
    A fixed step keeps jumps consistent across displays and input devices. */
 const STEP = 1 / 120;
+// Challenge links store their rules version so old ghosts replay the physics they were recorded with.
+const RULES = 3;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
 function seededRandom(seed) {
@@ -47,7 +49,7 @@ function route(day) {
 }
 
 class Run {
-  constructor(day, emit, { course = route(day), rules = 2 } = {}) {
+  constructor(day, emit, { course = route(day), rules = RULES } = {}) {
     Object.assign(this, course);
     this.rules = rules;
     this.day = day;
@@ -158,7 +160,25 @@ class Run {
     } else {
       p.vy = Math.min(416, p.vy + dt * (p.vy < 0 && !(mask & 4) ? 1600 : 795));
     }
+    const startX = p.x,
+      ledge = p.floor;
     p.x = clamp(p.x + p.vx * dt, this.checkpoint.x + 7, this.end - 9);
+    // Version 3: once the controls are released, leftover speed stops Catio at the
+    // ledge instead of carrying the cat off it. Walking, dashing and belts still can.
+    if (this.rules >= 3 && ledge && p.grounded && !direction && !p.dash && !ledge.belt) {
+      // Same bounds as the landing test below, so a held courier is always supported.
+      const left = ledge.x - 5,
+        right = ledge.x + ledge.w + 5;
+      if (startX > left - 1 && startX < right + 1) {
+        const from = Math.max(left, Math.min(startX, ledge.x)),
+          to = Math.min(right, Math.max(startX, ledge.x + ledge.w)),
+          held = clamp(p.x, from, to);
+        if (held !== p.x) {
+          p.x = held;
+          p.vx = 0;
+        }
+      }
+    }
     this.highWater = Math.max(p.x, this.highWater);
     p.y += p.vy * dt;
     p.grounded = false;
@@ -292,4 +312,4 @@ function decodeReplay(data) {
   return changes;
 }
 // The same simulation is usable in the browser and in Node's test runner.
-if (typeof module !== 'undefined') module.exports = { Run, Replay, decodeReplay, route, STEP };
+if (typeof module !== 'undefined') module.exports = { Run, Replay, decodeReplay, route, STEP, RULES };

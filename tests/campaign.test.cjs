@@ -71,6 +71,25 @@ test('Riders follow the lift and shuttle until they jump', () => {
   }
 });
 
+test('An idle rider at the very edge of a lift or shuttle stays on board', () => {
+  for (const level of [2, 5]) {
+    for (let index = 0; index < course(level).lifts.length; index++) {
+      for (const side of [-5, 5]) {
+        const r = new Delivery(level, () => {});
+        const lift = r.lifts[index];
+        r.checkpoint = r.roofs.filter((q) => q.checkpoint && q.x < lift.x).at(-1);
+        r.step(0);
+        const x = side < 0 ? lift.x + side : lift.x + lift.w + side;
+        Object.assign(r.p, { x, y: lift.y, floor: lift, vx: 0, invuln: 99 });
+        for (let n = 0; n < 6 / STEP; n++) {
+          r.step(0);
+          assert.equal(r.p.floor, lift, `delivery ${level}, ${lift.kind} at ${lift.home}, side ${side}, tick ${n}`);
+        }
+      }
+    }
+  }
+});
+
 test('Belts move an idle courier in the marked direction and the first belt has a safety net', () => {
   for (const dir of [1, -1]) {
     const r = new Delivery(2, () => {});

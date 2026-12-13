@@ -45,7 +45,7 @@ const challengeDay = validDay ? date : '';
 const challengeScore = /^\d{1,7}$/.test(query.get('score')) ? Number(query.get('score')) : null;
 const hasChallenge = challengeScore !== null;
 const recording = hasChallenge ? decodeReplay(query.get('ghost')) : null;
-const challengeRules = query.get('v') === '2' ? 2 : 1;
+const challengeRules = clamp(parseInt(query.get('v'), 10) || 1, 1, RULES);
 const progress = {
   completed: clamp(parseInt(read('delivered'), 10) || 0, 0, 6),
   stamps: (Number(read('stamps')) || 0) & 31,
@@ -252,7 +252,7 @@ function tips() {
   if (device.kind === 'spring') notice(tr('Приземлись на смугастий навіс', 'Land on the striped awning'), 2.2);
   if (device.kind === 'fan') notice(tr('Дочекайся потоку на решітці', 'Wait on the vent for the updraft'), 2.2);
 }
-function start(day = '', level = 0, rules = recording && day === challengeDay ? challengeRules : 2) {
+function start(day = '', level = 0, rules = recording && day === challengeDay ? challengeRules : RULES) {
   if (level && level > progress.completed + 1) return;
   run = level ? new Campaign.Delivery(level, onEvent) : new Run(day, onEvent, { rules });
   if (level && collected(level)) run.stamped = true;
@@ -446,7 +446,7 @@ function toast(message) {
 }
 async function share() {
   const url = new URL('https://leonardonedavinci.github.io/catio/');
-  if (run.rules === 2) url.searchParams.set('v', '2');
+  if (run.rules >= 2) url.searchParams.set('v', run.rules);
   if (run.day) url.searchParams.set('day', run.day);
   url.searchParams.set('score', run.score);
   if (replay.data) url.searchParams.set('ghost', replay.data);
@@ -813,7 +813,7 @@ for (const id of ['music', 'sound']) {
 }
 $('help').onclick = () => showPanel('help');
 $('campaign').onclick = $('map').onclick = openMap;
-$('start').onclick = () => start(hasChallenge ? challengeDay : '', 0, hasChallenge ? challengeRules : 2);
+$('start').onclick = () => start(hasChallenge ? challengeDay : '', 0, hasChallenge ? challengeRules : RULES);
 $('daily').onclick = () => start(today());
 $('primary').onclick = primary;
 $('share').onclick = share;
